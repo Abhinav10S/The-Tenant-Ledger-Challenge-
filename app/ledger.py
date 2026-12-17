@@ -67,6 +67,13 @@ def _ensure_utc(dt: datetime) -> datetime:
     return dt.astimezone(timezone.utc)
 
 
+def _require_currency_spec(currency: str):
+    try:
+        return get_currency_spec(currency)
+    except ValueError as exc:
+        raise LedgerError(str(exc), 400) from exc
+
+
 def validate_client_ref(client_ref: str, field_name: str = "client_ref") -> str:
     if not isinstance(client_ref, str):
         raise LedgerError(f"{field_name} must be a string", 400)
@@ -364,7 +371,7 @@ def _post_movement_in_tx(
     if req.movement_type not in ALLOWED_INPUT_TYPES:
         raise LedgerError(f"Invalid movement_type: {req.movement_type!r}", 400)
 
-    spec = get_currency_spec(req.currency)
+    spec = _require_currency_spec(req.currency)
     try:
         amount_minor = parse_amount_to_minor(req.amount, spec.code)
     except ValueError as exc:
@@ -1035,7 +1042,7 @@ def get_client_movements(
         LedgerEntry.client_ref == cleaned_ref,
     )
     if currency:
-        stmt = stmt.where(LedgerEntry.currency == get_currency_spec(currency).code)
+        stmt = stmt.where(LedgerEntry.currency == _require_currency_spec(currency).code)
     if movement_type:
         stmt = stmt.where(LedgerEntry.movement_type == movement_type.strip().lower())
     if from_date:
@@ -1084,7 +1091,7 @@ def get_monthly_summaries(
         MonthlyClientSummary.client_ref == cleaned_ref,
     )
     if currency:
-        stmt = stmt.where(MonthlyClientSummary.currency == get_currency_spec(currency).code)
+        stmt = stmt.where(MonthlyClientSummary.currency == _require_currency_spec(currency).code)
     stmt = stmt.order_by(MonthlyClientSummary.currency.asc(), MonthlyClientSummary.year_month.asc())
 
     rows = db.scalars(stmt).all()

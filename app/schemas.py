@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 MovementInputType = Literal["deposit", "withdrawal", "fee", "transfer"]
@@ -16,6 +16,13 @@ class MovementRequest(BaseModel):
     external_id: str | None = Field(default=None, max_length=128)
     counterparty_ref: str | None = Field(default=None, min_length=2, max_length=64)
     description: str | None = Field(default=None, max_length=256)
+
+    @field_validator("amount", mode="before")
+    @classmethod
+    def _reject_bool_and_float(cls, v: Any) -> Any:
+        if isinstance(v, (bool, float)):
+            raise ValueError("amount must be a decimal string or integer, not bool or float")
+        return v
 
 
 class BulkMovementRequest(BaseModel):
