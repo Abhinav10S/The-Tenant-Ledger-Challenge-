@@ -1170,6 +1170,13 @@ def export_client_history_csv(
             "suspicious_reason",
         ]
     )
+    def _csv_safe_text(value: str | None) -> str:
+        if not value:
+            return ""
+        if value[0] in ("=", "+", "-", "@", "\t", "\r"):
+            return "'" + value
+        return value
+
     for e in entries:
         writer.writerow(
             [
@@ -1181,14 +1188,14 @@ def export_client_history_csv(
                 format_minor_to_decimal_str(e.signed_amount_minor, e.currency),
                 _ensure_utc(e.effective_at).isoformat(),
                 _ensure_utc(e.recorded_at).isoformat(),
-                e.external_id or "",
+                _csv_safe_text(e.external_id),
                 e.counterparty_ref or "",
                 e.transfer_group_id or "",
                 e.reverses_entry_id or "",
                 e.supersedes_entry_id or "",
-                e.description or "",
+                _csv_safe_text(e.description),
                 str(e.flagged_suspicious).lower(),
-                e.suspicious_reason or "",
+                _csv_safe_text(e.suspicious_reason),
             ]
         )
     return buf.getvalue()

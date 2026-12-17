@@ -232,9 +232,9 @@ def test_monthly_summary_reconciles_after_reversal_and_csv_export(client):
     adv = auth_headers("nb_advisor")
     ana = auth_headers("nb_analyst")
 
-    d1 = client.post(
+    d1_resp = client.post(
         "/v1/movements",
-        headers=adv,
+        headers={**adv, "X-Request-ID": "req-exp-1"},
         json={
             "client_ref": "CL-EXP",
             "movement_type": "deposit",
@@ -242,9 +242,11 @@ def test_monthly_summary_reconciles_after_reversal_and_csv_export(client):
             "currency": "USD",
             "effective_at": "2026-09-01T10:00:00Z",
             "external_id": "exp-1",
-            "description": "Initial wire",
+            "description": "=cmd|'/C calc'!A0",
         },
-    ).json()["entry"]["id"]
+    )
+    assert d1_resp.headers["X-Request-ID"] == "req-exp-1"
+    d1 = d1_resp.json()["entry"]["id"]
 
     d2 = client.post(
         "/v1/movements",
@@ -276,9 +278,10 @@ def test_monthly_summary_reconciles_after_reversal_and_csv_export(client):
     assert summary["net_change"] == "400.00"
     assert summary["closing_balance"] == "400.00"
 
-    # CSV export includes all 3 immutable entries (original, reversed, reversal)
+    # CSV export includes all 3 immutable entries and neutralizes formula injection
     csv_resp = client.get("/v1/clients/CL-EXP/export?format=csv", headers=ana)
     assert csv_resp.status_code == 200
+    assert "'=cmd|" in csv_resp.text
     lines = csv_resp.text.strip().splitlines()
     assert len(lines) == 4  # header + 3 entries
     assert d1 in csv_resp.text
